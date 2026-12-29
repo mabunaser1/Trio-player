@@ -21,8 +21,21 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.9 }
+      # Keep one stable signing key across updates via GitHub Secrets:
+      # TRIO_KEYSTORE_B64 (base64 of the .jks file), TRIO_KEYSTORE_PASS, TRIO_KEY_ALIAS, TRIO_KEY_PASS
+      - name: Restore release key
+        env:
+          KEYSTORE_B64: ${{ secrets.TRIO_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "No release key secret set: building with the debug key"; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/trio.jks"
+          echo "TRIO_KEYSTORE_FILE=$RUNNER_TEMP/trio.jks" >> "$GITHUB_ENV"
       - run: gradle assembleRelease --no-daemon
         working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          TRIO_KEYSTORE_PASS: ${{ secrets.TRIO_KEYSTORE_PASS }}
+          TRIO_KEY_ALIAS: ${{ secrets.TRIO_KEY_ALIAS }}
+          TRIO_KEY_PASS: ${{ secrets.TRIO_KEY_PASS }}
       - uses: actions/upload-artifact@v4
         with:
           name: TrioPlayer-apk
